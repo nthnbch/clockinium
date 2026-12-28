@@ -4,7 +4,7 @@ A clock that falls apart. Screen saver for macOS.
 
 ![10:59 crumbles, falls off the screen and becomes 11:00](docs/crumble.gif)
 
-When a minute or an hour is over, its number crumbles, falls, and the next one fades in. It never breaks the same way twice.
+When a minute or an hour is over, its number crumbles and falls. The next one is stamped in its place, and the blow cracks it. It never breaks the same way twice.
 
 - Typeface: [DominiumFraktur](https://github.com/nthnbch/dominium_design-system) or Helvetica Neue, under **Options…**
 - 12 h or 24 h, like your Mac
@@ -26,4 +26,4 @@ A ready-made version is also in the [releases](https://github.com/nthnbch/clocki
 
 ## License
 
-Code: [MIT](LICENSE). DominiumFraktur, based on UnifrakturCook by j. 'mach' wust and Peter Wiegel: [SIL Open Font License 1.1](Resources/DominiumFraktur-LICENSE.txt).
+Code: [MIT](LICENSE). DominiumFraktur, and UnifrakturCook which it is based on, by j. 'mach' wust and Peter Wiegel: [SIL Open Font License 1.1](Resources/DominiumFraktur-LICENSE.txt).

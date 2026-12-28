@@ -12,6 +12,7 @@ extension ClockiniumView {
         settings = Settings(face: .fraktur)
         previous = ["10", "59"]; current = elapsed == nil ? previous : ["11", "00"]
         self.elapsed = elapsed
+        if elapsed == 0 { prepareSplinters() }
         let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * scale), pixelsHigh: Int(bounds.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
                                      hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
@@ -33,7 +34,7 @@ for (scale, name) in [(CGFloat(1), "thumbnail"), (2, "thumbnail@2x")] {
 
 // 25 images per second, with a pause on each time
 let view = ClockiniumView(frame: NSRect(x: 0, y: 0, width: 800, height: 450), isPreview: true)!
-let frames = [(nil, 1.0)] + stride(from: 0, to: 3.6, by: 0.04).map { ($0, 0.04) } + [(3.6, 1.5)] as [(Double?, Double)]
+let frames = [(nil, 1.0)] + stride(from: 0, to: 5.2, by: 0.04).map { ($0, 0.04) } + [(5.2, 1.5)] as [(Double?, Double)]
 let gif = CGImageDestinationCreateWithURL(URL(fileURLWithPath: "docs/crumble.gif") as CFURL, UTType.gif.identifier as CFString, frames.count, nil)!
 CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
 for (time, delay) in frames {
@@ -41,7 +42,7 @@ for (time, delay) in frames {
 }
 guard CGImageDestinationFinalize(gif) else { fatalError("docs/crumble.gif not written") }
 SWIFT
-cp Resources/DominiumFraktur-Bold.ttf "$TMP/"
+cp Resources/*.ttf "$TMP/"
 swiftc "$TMP/main.swift" "$TMP/ClockiniumView.swift" Sources/Shard.swift Sources/Settings.swift Sources/OptionsSheet.swift -o "$TMP/render"
 "$TMP/render"
 echo "Redrew docs/crumble.gif and Resources/thumbnail*.png"

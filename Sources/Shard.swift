@@ -7,19 +7,44 @@ struct Shard {
     private let center: CGPoint
     private let release: Double  // when it comes loose
     private let drift: CGFloat   // sideways speed, in screen heights per second
+    private let lift: CGFloat    // upward speed at the start, same unit
     private let spin: CGFloat    // radians per second
     private let slip: CGVector   // how far it moves while cracking
 
-    /// The last piece comes loose at `lastRelease`; the next number starts to appear at `arrival`.
-    static let lastRelease = 2.2, arrival = 2.0, duration = 3.6
+    private static let lastRelease = 2.2
+    /// By then, every piece has left the screen.
+    static let gone = 3.6
     private static let cracking = 0.7
     private static let gravity: CGFloat = 1.7  // screen heights per second squared
 
-    /// Breaks a shape along a Voronoi pattern. It starts at the bottom right, like DominiumFraktur itself.
+    /// Breaks a number. It starts at the bottom right, like DominiumFraktur itself.
     static func shatter(_ shape: CGPath, side: CGFloat) -> [Shard] {
         let box = shape.boundingBoxOfPath
+        return split(shape, step: side / 13).map { path, center in
+            // 0 at the bottom right, 1 at the top left
+            let order = Double((box.maxX - center.x) / box.width * 0.4 + (center.y - box.minY) / box.height * 0.6)
+            return Shard(path: path, center: center,
+                         release: min(lastRelease, max(0.25, 0.3 + order * 1.7 + .random(in: -0.2...0.2))),
+                         drift: .random(in: -0.035...0.05), lift: 0, spin: .random(in: -2.6...2.6),
+                         slip: CGVector(dx: .random(in: -0.004...0.007) * side, dy: .random(in: -0.012...0) * side))
+        }
+    }
+
+    /// The splinters that fly off when a number is stamped: exactly what its cracks are missing.
+    static func splinters(from solid: CGPath, to cracked: CGPath, side: CGFloat) -> [Shard] {
+        let box = solid.boundingBoxOfPath
+        return split(solid.subtracting(cracked, using: .winding), step: side / 22).map { path, center in
+            let outward = (center.x - box.midX) / box.width
+            return Shard(path: path, center: center, release: 0,
+                         drift: outward * .random(in: 0.2...1.1) + .random(in: -0.08...0.08), lift: .random(in: 0...0.55),
+                         spin: .random(in: -9...9), slip: .zero)
+        }
+    }
+
+    /// Cuts a shape along a Voronoi pattern.
+    private static func split(_ shape: CGPath, step: CGFloat) -> [(CGPath, center: CGPoint)] {
+        let box = shape.boundingBoxOfPath
         guard !box.isEmpty else { return [] }
-        let step = side / 13
         var seeds: [CGPoint] = []
         for x in stride(from: box.minX - step / 2, to: box.maxX + step, by: step) {
             for y in stride(from: box.minY - step / 2, to: box.maxY + step, by: step) {
@@ -28,20 +53,14 @@ struct Shard {
                 if Int.random(in: 0..<4) == 0 { seeds.append(CGPoint(x: x + .random(in: 0...1) * step, y: y + .random(in: 0...1) * step)) }
             }
         }
-        return seeds.flatMap { seed -> [Shard] in
+        return seeds.flatMap { seed -> [(CGPath, center: CGPoint)] in
             let cell = CGMutablePath()
             cell.addLines(between: polygon(around: seed, among: seeds, reach: step * 3))
             cell.closeSubpath()
             return shape.intersection(cell, using: .winding).componentsSeparated(using: .winding).compactMap { path in
                 let bounds = path.boundingBoxOfPath
                 guard bounds.width > 0.2 || bounds.height > 0.2 else { return nil }
-                let center = CGPoint(x: bounds.midX, y: bounds.midY)
-                // 0 at the bottom right, 1 at the top left
-                let order = Double((box.maxX - center.x) / box.width * 0.4 + (center.y - box.minY) / box.height * 0.6)
-                return Shard(path: path, center: center,
-                             release: min(lastRelease, max(0.25, 0.3 + order * 1.7 + .random(in: -0.2...0.2))),
-                             drift: .random(in: -0.035...0.05), spin: .random(in: -2.6...2.6),
-                             slip: CGVector(dx: .random(in: -0.004...0.007) * side, dy: .random(in: -0.012...0) * side))
+                return (path, CGPoint(x: bounds.midX, y: bounds.midY))
             }
         }
     }
@@ -71,7 +90,7 @@ struct Shard {
         let crack = CGFloat(min(1, max(0, (time - release) / Self.cracking + 1)))
         let fall = CGFloat(max(0, time - release))
         let x = slip.dx * crack + drift * height * fall
-        let y = slip.dy * crack - Self.gravity * height * fall * fall / 2
+        let y = slip.dy * crack + (lift - Self.gravity * fall / 2) * height * fall
         guard path.boundingBoxOfPath.maxY + y > -height * 0.05 else { return }
 
         ctx.saveGState()

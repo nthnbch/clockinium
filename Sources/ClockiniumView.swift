@@ -1,6 +1,7 @@
 import ScreenSaver
 
-/// Hours and minutes on a black background. When a number is over, it crumbles, falls off the screen, and the next one fades in.
+/// Hours and minutes on a black background. When a number is over, it crumbles and falls off the screen.
+/// Then the next one is stamped in its place, and the blow cracks it.
 @objc(ClockiniumView)
 final class ClockiniumView: ScreenSaverView {
     private let textColor = NSColor(white: 0.73, alpha: 1)
@@ -12,6 +13,10 @@ final class ClockiniumView: ScreenSaverView {
     private var elapsed: Double?
     private var changeDate = Date.distantPast
     private var shards: [Int: (text: String, size: NSSize, pieces: [Shard])] = [:]
+    private var splinters: [Int: [Shard]] = [:]
+
+    // Seconds: how long a stamp takes to come down, the gap between two stamps, and the whole change
+    private static let stamp = 0.16, gap = 0.24, duration = 5.2
 
     private var settings = Settings.load()
     private lazy var optionsSheet = OptionsSheet { [weak self] settings in
@@ -20,11 +25,14 @@ final class ClockiniumView: ScreenSaverView {
     }
     private var fontCache: (side: CGFloat, face: Settings.Face, font: CTFont)?
 
-    private static let frakturDescriptor: CTFontDescriptor? = {
-        guard let url = Bundle(for: ClockiniumView.self).url(forResource: "DominiumFraktur-Bold", withExtension: "ttf")
-        else { return nil }
+    private static let frakturDescriptor = descriptor("DominiumFraktur-Bold")
+    /// The same digits before they cracked.
+    private static let solidDescriptor = descriptor("UnifrakturCook-Bold")
+
+    private static func descriptor(_ name: String) -> CTFontDescriptor? {
+        guard let url = Bundle(for: ClockiniumView.self).url(forResource: name, withExtension: "ttf") else { return nil }
         return (CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor])?.first
-    }()
+    }
 
     override init?(frame: NSRect, isPreview: Bool) {
         super.init(frame: frame, isPreview: isPreview)
@@ -95,6 +103,7 @@ final class ClockiniumView: ScreenSaverView {
     private func change(from old: [String], to new: [String]) {
         previous = old
         current = new
+        prepareSplinters()
         changeDate = Date()
         elapsed = 0
         needsDisplay = true
@@ -103,7 +112,7 @@ final class ClockiniumView: ScreenSaverView {
     override func animateOneFrame() {
         if elapsed != nil {
             let now = max(0, Date().timeIntervalSince(changeDate))
-            elapsed = now < Shard.duration ? now : nil
+            elapsed = now < Self.duration ? now : nil
             needsDisplay = true
             return
         }
@@ -129,27 +138,67 @@ final class ClockiniumView: ScreenSaverView {
         NSColor.black.setFill()
         bounds.fill()
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        guard let elapsed else {
+            for i in current.indices { fill(outline(current[i], in: cell(i)), in: ctx) }
+            return
+        }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return fade(at: elapsed, in: ctx) }
+
+        // Every blow shakes the whole screen
+        let blows = current.indices.compactMap(blow(at:)).map { elapsed - $0 }.filter { $0 >= 0 }
+        let shake = blows.map { CGFloat(exp(-$0 * 11) * cos($0 * 75)) * cell(0).height * 0.022 }.reduce(0, +)
+        ctx.translateBy(x: shake * 0.35, y: -shake)
+
         for i in current.indices {
-            guard let elapsed, previous[i] != current[i] else {
+            guard let blow = blow(at: i) else {
                 fill(outline(current[i], in: cell(i)), in: ctx)
                 continue
             }
-            let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            let arrival = Self.ease((elapsed - (calm ? 0.6 : Shard.arrival)) / (calm ? 0.8 : Shard.duration - Shard.arrival))
-            if arrival > 0 {
-                // The next number settles into place as it appears
-                ctx.saveGState()
-                ctx.translateBy(x: 0, y: calm ? 0 : (1 - arrival) * cell(i).height * 0.04)
-                fill(outline(current[i], in: cell(i)), in: ctx, alpha: arrival)
-                ctx.restoreGState()
-            }
-            if calm {
-                fill(outline(previous[i], in: cell(i)), in: ctx, alpha: 1 - Self.ease(elapsed / 0.6))
-            } else {
+            if elapsed < Shard.gone {
                 for piece in pieces(of: previous[i], at: i) {
                     piece.draw(at: elapsed, height: bounds.height, color: textColor.cgColor, in: ctx)
                 }
+            } else if elapsed >= blow {
+                // White-hot for an instant
+                let glow = CGFloat(exp(-(elapsed - blow) * 7))
+                fill(outline(current[i], in: cell(i)), in: ctx, white: glow)
+                for splinter in splinters[i] ?? [] {
+                    splinter.draw(at: elapsed - blow, height: bounds.height, color: textColor.cgColor, in: ctx)
+                }
+            } else if elapsed > blow - Self.stamp {
+                // Still in one piece, coming down faster and faster
+                let way = CGFloat(1 - (blow - elapsed) / Self.stamp)
+                let scale = 1 + 0.7 * (1 - way * way)
+                ctx.saveGState()
+                ctx.translateBy(x: cell(i).midX, y: cell(i).midY)
+                ctx.scaleBy(x: scale, y: scale)
+                ctx.translateBy(x: -cell(i).midX, y: -cell(i).midY)
+                fill(outline(current[i], in: cell(i), solid: true), in: ctx, alpha: min(1, 0.15 + way))
+                ctx.restoreGState()
             }
+        }
+    }
+
+    /// When the new number hits the screen; nil if this one does not change. On the hour, the minutes follow the hours.
+    private func blow(at i: Int) -> Double? {
+        guard previous[i] != current[i] else { return nil }
+        let before = current.indices.prefix(i).filter { previous[$0] != current[$0] }.count
+        return Shard.gone + Self.stamp + Double(before) * Self.gap
+    }
+
+    private func prepareSplinters() {
+        splinters = [:]
+        for i in current.indices where previous[i] != current[i] {
+            splinters[i] = Shard.splinters(from: outline(current[i], in: cell(i), solid: true), to: outline(current[i], in: cell(i)), side: cell(i).width)
+        }
+    }
+
+    /// With Reduce motion: one number fades out, then the next one fades in.
+    private func fade(at elapsed: Double, in ctx: CGContext) {
+        for i in current.indices {
+            let changes = previous[i] != current[i]
+            let text = changes && elapsed < 0.6 ? previous[i] : current[i]
+            fill(outline(text, in: cell(i)), in: ctx, alpha: changes ? Self.ease(abs(elapsed - 0.6) / 0.6) : 1)
         }
     }
 
@@ -158,8 +207,8 @@ final class ClockiniumView: ScreenSaverView {
         return CGFloat(x * x * (3 - 2 * x))
     }
 
-    private func fill(_ path: CGPath, in ctx: CGContext, alpha: CGFloat = 1) {
-        ctx.setFillColor(textColor.withAlphaComponent(alpha).cgColor)
+    private func fill(_ path: CGPath, in ctx: CGContext, alpha: CGFloat = 1, white: CGFloat = 0) {
+        ctx.setFillColor((textColor.blended(withFraction: white, of: .white) ?? textColor).withAlphaComponent(alpha).cgColor)
         ctx.addPath(path)
         ctx.fillPath()
     }
@@ -174,11 +223,16 @@ final class ClockiniumView: ScreenSaverView {
     /// The shape of a number, centred in its square.
     /// Centred on the ink of the digits, not on their advance width (a "1" would shift everything).
     /// Vertically, all ten digits are the reference, so the baseline never moves.
-    private func outline(_ text: String, in cell: NSRect) -> CGPath {
+    /// `solid`: before it cracked, at exactly the same place.
+    private func outline(_ text: String, in cell: NSRect, solid: Bool = false) -> CGPath {
         let font = digitFont(for: cell.width)
         let line = Self.line(text, font: font)
         let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
         let digits = CTLineGetBoundsWithOptions(Self.line("0123456789", font: font), .useGlyphPathBounds)
+        var drawn = font
+        if solid, settings.face == .fraktur, let descriptor = Self.solidDescriptor {
+            drawn = CTFontCreateWithFontDescriptor(descriptor, CTFontGetSize(font), nil)
+        }
         let path = CGMutablePath()
         for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
             let count = CTRunGetGlyphCount(run)
@@ -186,8 +240,12 @@ final class ClockiniumView: ScreenSaverView {
             var positions = [CGPoint](repeating: .zero, count: count)
             CTRunGetGlyphs(run, CFRange(), &glyphs)
             CTRunGetPositions(run, CFRange(), &positions)
+            if solid {
+                var characters = Array(text.utf16)
+                guard characters.count == count, CTFontGetGlyphsForCharacters(drawn, &characters, &glyphs, count) else { continue }
+            }
             for (glyph, position) in zip(glyphs, positions) {
-                guard let shape = CTFontCreatePathForGlyph(font, glyph, nil) else { continue }
+                guard let shape = CTFontCreatePathForGlyph(drawn, glyph, nil) else { continue }
                 path.addPath(shape, transform: CGAffineTransform(translationX: cell.midX - ink.midX + position.x, y: cell.midY - digits.midY + position.y))
             }
         }
