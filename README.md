@@ -36,7 +36,8 @@ If an older version stays on screen after an update, quit System Settings and op
 | `Sources/ClockiniumView.swift` | The clock: time, flip animation and drawing (Core Text) |
 | `Sources/OptionsSheet.swift` | The options sheet |
 | `Sources/Settings.swift` | Saved settings |
-| `Resources/` | Typeface and translations |
+| `Resources/` | Typeface, thumbnail and translations |
+| `docs/render.sh` | Redraws the images of this page and the System Settings thumbnail |
 | `build.sh` | Builds a universal (Apple silicon and Intel) saver, signed ad hoc |
 
 No dependencies and no Xcode project: `swiftc` is enough.
