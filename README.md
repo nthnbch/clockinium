@@ -17,9 +17,10 @@ Requires macOS 13 or later and the Xcode command line tools (`xcode-select --ins
 ```sh
 git clone https://github.com/nthnbch/clockinium.git
 cd clockinium
-./build.sh
-open build/Clockinium.saver
+./install.sh
 ```
+
+Then pick Clockinium in System Settings, under Screen Saver.
 
 A ready-made version is also in the [releases](https://github.com/nthnbch/clockinium/releases/latest). It is not notarized by Apple, so macOS blocks it at first: allow it in System Settings, under Privacy & Security.
 

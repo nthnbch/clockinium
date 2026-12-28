@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds a universal (arm64 + x86_64) build/Clockinium.saver.
-# To install it: open build/Clockinium.saver
+# To install it: ./install.sh
 set -eu
 cd "$(dirname "$0")"
 
