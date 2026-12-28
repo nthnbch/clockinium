@@ -1,18 +1,19 @@
 # Clockinium
 
-A split-flap clock screen saver for macOS. Hours, minutes and, if you like, seconds, on a black screen.
+A clock screen saver for macOS that falls apart. When a minute or an hour is over, its number crumbles, falls off the screen, and the next one fades in.
 
-![Clockinium in DominiumFraktur, with the seconds card in mid-flip](docs/fraktur.png)
+![Clockinium in DominiumFraktur, with the minutes crumbling](docs/fraktur.png)
 
 ## What it does
 
-- **Two typefaces**: Helvetica Neue Condensed Bold, or [DominiumFraktur](https://github.com/nthnbch/dominium_design-system), a blackletter with one crack in every digit.
+- **Two typefaces**: Helvetica Neue Condensed Bold, or [DominiumFraktur](https://github.com/nthnbch/dominium_design-system), a blackletter that is already crumbling.
 - **12 h or 24 h**, following your macOS setting.
-- **Optional seconds.**
+- **Never twice the same**: the numbers break differently every time.
+- **Reduce motion**: with this macOS setting on, the numbers simply fade.
 - **Private**: no network request, nothing collected.
 - Interface in English and French.
 
-![Clockinium in Helvetica Neue, with the seconds card in mid-flip](docs/helvetica.png)
+![Clockinium in Helvetica Neue, with the minutes crumbling](docs/helvetica.png)
 
 ## Install
 
@@ -25,7 +26,7 @@ cd clockinium
 open build/Clockinium.saver
 ```
 
-macOS offers to install it, then lists it with the other screen savers in System Settings. Pick the typeface and the seconds under **Options…**
+macOS offers to install it, then lists it with the other screen savers in System Settings. Pick the typeface under **Options…**
 
 If an older version stays on screen after an update, quit System Settings and open it again.
 
@@ -33,7 +34,8 @@ If an older version stays on screen after an update, quit System Settings and op
 
 | | |
 |---|---|
-| `Sources/ClockiniumView.swift` | The clock: time, flip animation and drawing (Core Text) |
+| `Sources/ClockiniumView.swift` | The clock: time, animation and drawing (Core Text) |
+| `Sources/Shard.swift` | The pieces: how a number breaks and falls |
 | `Sources/OptionsSheet.swift` | The options sheet |
 | `Sources/Settings.swift` | Saved settings |
 | `Resources/` | Typeface, thumbnail and translations |

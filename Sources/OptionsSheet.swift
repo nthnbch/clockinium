@@ -4,7 +4,6 @@ import AppKit
 final class OptionsSheet: NSObject {
     private let onSave: (Settings) -> Void
     private let facePopup = NSPopUpButton()
-    private let secondsCheckbox = NSButton(checkboxWithTitle: OptionsSheet.text("seconds"), target: nil, action: nil)
 
     private(set) lazy var window: NSWindow = makeWindow()
 
@@ -16,7 +15,6 @@ final class OptionsSheet: NSObject {
 
     func show(_ settings: Settings) {
         facePopup.selectItem(at: settings.face.rawValue)
-        secondsCheckbox.state = settings.showSeconds ? .on : .off
     }
 
     private func makeWindow() -> NSWindow {
@@ -26,7 +24,7 @@ final class OptionsSheet: NSObject {
         ok.keyEquivalent = "\r"
 
         let faceRow = NSStackView(views: [NSTextField(labelWithString: Self.text("typeface")), facePopup])
-        let stack = NSStackView(views: [faceRow, secondsCheckbox, NSStackView(views: [cancel, ok])])
+        let stack = NSStackView(views: [faceRow, NSStackView(views: [cancel, ok])])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 16
@@ -40,8 +38,7 @@ final class OptionsSheet: NSObject {
     }
 
     @objc private func save() {
-        onSave(Settings(face: Settings.Face(rawValue: facePopup.indexOfSelectedItem) ?? .helvetica,
-                        showSeconds: secondsCheckbox.state == .on))
+        onSave(Settings(face: Settings.Face(rawValue: facePopup.indexOfSelectedItem) ?? .helvetica))
         close()
     }
 
