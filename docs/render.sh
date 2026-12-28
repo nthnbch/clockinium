@@ -1,5 +1,5 @@
 #!/bin/sh
-# Redraws docs/crumble.gif and the thumbnail shown in System Settings with the real drawing code of the screen saver.
+# Redraws docs/clockinium.gif and the thumbnail shown in System Settings with the real drawing code of the screen saver.
 set -eu
 cd "$(dirname "$0")/.."
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
@@ -35,14 +35,14 @@ for (scale, name) in [(CGFloat(1), "thumbnail"), (2, "thumbnail@2x")] {
 // 25 images per second, with a pause on each time
 let view = ClockiniumView(frame: NSRect(x: 0, y: 0, width: 800, height: 450), isPreview: true)!
 let frames = [(nil, 1.0)] + stride(from: 0, to: 5.2, by: 0.04).map { ($0, 0.04) } + [(5.2, 1.5)] as [(Double?, Double)]
-let gif = CGImageDestinationCreateWithURL(URL(fileURLWithPath: "docs/crumble.gif") as CFURL, UTType.gif.identifier as CFString, frames.count, nil)!
+let gif = CGImageDestinationCreateWithURL(URL(fileURLWithPath: "docs/clockinium.gif") as CFURL, UTType.gif.identifier as CFString, frames.count, nil)!
 CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
 for (time, delay) in frames {
     CGImageDestinationAddImage(gif, view.picture(at: time).cgImage!, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay]] as CFDictionary)
 }
-guard CGImageDestinationFinalize(gif) else { fatalError("docs/crumble.gif not written") }
+guard CGImageDestinationFinalize(gif) else { fatalError("docs/clockinium.gif not written") }
 SWIFT
 cp Resources/*.ttf "$TMP/"
 swiftc "$TMP/main.swift" "$TMP/ClockiniumView.swift" Sources/Shard.swift Sources/Settings.swift Sources/OptionsSheet.swift -o "$TMP/render"
 "$TMP/render"
-echo "Redrew docs/crumble.gif and Resources/thumbnail*.png"
+echo "Redrew docs/clockinium.gif and Resources/thumbnail*.png"

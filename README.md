@@ -2,7 +2,7 @@
 
 A clock that falls apart. Screen saver for macOS.
 
-![10:59 crumbles, falls off the screen and becomes 11:00](docs/crumble.gif)
+![10:59 crumbles and falls off the screen, then 11:00 is stamped in its place and cracks](docs/clockinium.gif)
 
 When a minute or an hour is over, its number crumbles and falls. The next one is stamped in its place, and the blow cracks it. It never breaks the same way twice.
 
