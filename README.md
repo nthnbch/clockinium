@@ -1,19 +1,14 @@
 # Clockinium
 
-A clock screen saver for macOS that falls apart. When a minute or an hour is over, its number crumbles, falls off the screen, and the next one fades in.
+A clock that falls apart. Screen saver for macOS.
 
-![Clockinium in DominiumFraktur, with the minutes crumbling](docs/fraktur.png)
+![10:59 crumbles, falls off the screen and becomes 11:00](docs/crumble.gif)
 
-## What it does
+When a minute or an hour is over, its number crumbles, falls, and the next one fades in. It never breaks the same way twice.
 
-- **Two typefaces**: Helvetica Neue Condensed Bold, or [DominiumFraktur](https://github.com/nthnbch/dominium_design-system), a blackletter that is already crumbling.
-- **12 h or 24 h**, following your macOS setting.
-- **Never twice the same**: the numbers break differently every time.
-- **Reduce motion**: with this macOS setting on, the numbers simply fade.
-- **Private**: no network request, nothing collected.
-- Interface in English and French.
-
-![Clockinium in Helvetica Neue, with the minutes crumbling](docs/helvetica.png)
+- Typeface: [DominiumFraktur](https://github.com/nthnbch/dominium_design-system) or Helvetica Neue, under **Options…**
+- 12 h or 24 h, like your Mac
+- No network request, nothing collected
 
 ## Install
 
@@ -26,26 +21,8 @@ cd clockinium
 open build/Clockinium.saver
 ```
 
-macOS offers to install it, then lists it with the other screen savers in System Settings. Pick the typeface under **Options…**
-
-If an older version stays on screen after an update, quit System Settings and open it again.
-
-## Code
-
-| | |
-|---|---|
-| `Sources/ClockiniumView.swift` | The clock: time, animation and drawing (Core Text) |
-| `Sources/Shard.swift` | The pieces: how a number breaks and falls |
-| `Sources/OptionsSheet.swift` | The options sheet |
-| `Sources/Settings.swift` | Saved settings |
-| `Resources/` | Typeface, thumbnail and translations |
-| `docs/render.sh` | Redraws the images of this page and the System Settings thumbnail |
-| `build.sh` | Builds a universal (Apple silicon and Intel) saver, signed ad hoc |
-
-No dependencies and no Xcode project: `swiftc` is enough.
+A ready-made version is also in the [releases](https://github.com/nthnbch/clockinium/releases/latest). It is not notarized by Apple, so macOS blocks it at first: allow it in System Settings, under Privacy & Security.
 
 ## License
 
-Code: MIT, see [LICENSE](LICENSE).
-
-DominiumFraktur is a modified version of UnifrakturCook by j. 'mach' wust and Peter Wiegel, under the SIL Open Font License 1.1, see [Resources/DominiumFraktur-LICENSE.txt](Resources/DominiumFraktur-LICENSE.txt).
+Code: [MIT](LICENSE). DominiumFraktur, based on UnifrakturCook by j. 'mach' wust and Peter Wiegel: [SIL Open Font License 1.1](Resources/DominiumFraktur-LICENSE.txt).

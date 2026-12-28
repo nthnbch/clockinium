@@ -1,5 +1,5 @@
 #!/bin/sh
-# Redraws the README images and the thumbnail shown in System Settings with the real drawing code of the screen saver.
+# Redraws docs/crumble.gif and the thumbnail shown in System Settings with the real drawing code of the screen saver.
 set -eu
 cd "$(dirname "$0")/.."
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
@@ -7,31 +7,41 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 { cat Sources/ClockiniumView.swift; cat <<'SWIFT'
 
 extension ClockiniumView {
-    /// 10:40 turning to 10:41, `elapsed` seconds after the change (nil: 10:40 at rest), as a PNG.
-    func savePreview(_ face: Settings.Face, at elapsed: Double?, scale: CGFloat = 1, to path: String) throws {
-        settings = Settings(face: face)
-        previous = ["10", "40"]; current = elapsed == nil ? previous : ["10", "41"]
+    /// 10:59 turning to 11:00, `elapsed` seconds after the change (nil: 10:59 at rest).
+    func picture(at elapsed: Double?, scale: CGFloat = 1) -> NSBitmapImageRep {
+        settings = Settings(face: .fraktur)
+        previous = ["10", "59"]; current = elapsed == nil ? previous : ["11", "00"]
         self.elapsed = elapsed
         let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * scale), pixelsHigh: Int(bounds.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
                                      hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
         NSGraphicsContext.current?.cgContext.scaleBy(x: scale, y: scale)
         draw(bounds)
-        try image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+        return image
     }
 }
 SWIFT
 } > "$TMP/ClockiniumView.swift"
 cat > "$TMP/main.swift" <<'SWIFT'
 import AppKit
-let view = ClockiniumView(frame: NSRect(x: 0, y: 0, width: 1200, height: 675), isPreview: true)!
-try view.savePreview(.fraktur, at: 1.15, to: "docs/fraktur.png")
-try view.savePreview(.helvetica, at: 1.15, to: "docs/helvetica.png")
+import UniformTypeIdentifiers
+
 let small = ClockiniumView(frame: NSRect(x: 0, y: 0, width: 90, height: 58), isPreview: true)!
-try small.savePreview(.fraktur, at: nil, to: "Resources/thumbnail.png")
-try small.savePreview(.fraktur, at: nil, scale: 2, to: "Resources/thumbnail@2x.png")
+for (scale, name) in [(CGFloat(1), "thumbnail"), (2, "thumbnail@2x")] {
+    try small.picture(at: nil, scale: scale).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Resources/\(name).png"))
+}
+
+// 25 images per second, with a pause on each time
+let view = ClockiniumView(frame: NSRect(x: 0, y: 0, width: 800, height: 450), isPreview: true)!
+let frames = [(nil, 1.0)] + stride(from: 0, to: 3.6, by: 0.04).map { ($0, 0.04) } + [(3.6, 1.5)] as [(Double?, Double)]
+let gif = CGImageDestinationCreateWithURL(URL(fileURLWithPath: "docs/crumble.gif") as CFURL, UTType.gif.identifier as CFString, frames.count, nil)!
+CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+for (time, delay) in frames {
+    CGImageDestinationAddImage(gif, view.picture(at: time).cgImage!, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay]] as CFDictionary)
+}
+guard CGImageDestinationFinalize(gif) else { fatalError("docs/crumble.gif not written") }
 SWIFT
 cp Resources/DominiumFraktur-Bold.ttf "$TMP/"
 swiftc "$TMP/main.swift" "$TMP/ClockiniumView.swift" Sources/Shard.swift Sources/Settings.swift Sources/OptionsSheet.swift -o "$TMP/render"
 "$TMP/render"
-echo "Redrew docs/*.png and Resources/thumbnail*.png"
+echo "Redrew docs/crumble.gif and Resources/thumbnail*.png"
