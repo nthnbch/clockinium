@@ -10,7 +10,7 @@ extension ClockiniumView {
     /// 10:59 turning to 11:00, `elapsed` seconds after the change (nil: 10:59 at rest).
     func picture(at elapsed: Double?, scale: CGFloat = 1) -> NSBitmapImageRep {
         settings = Settings(face: .fraktur)
-        previous = ["10", "59"]; current = elapsed == nil ? previous : ["11", "00"]
+        previous = "1059".map(String.init); current = elapsed == nil ? previous : "1100".map(String.init)
         self.elapsed = elapsed
         if elapsed == 0 { prepareSplinters() }
         let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * scale), pixelsHigh: Int(bounds.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
@@ -34,7 +34,7 @@ for (scale, name) in [(CGFloat(1), "thumbnail"), (2, "thumbnail@2x")] {
 
 // 25 images per second, with a pause on each time
 let view = ClockiniumView(frame: NSRect(x: 0, y: 0, width: 800, height: 450), isPreview: true)!
-let frames = [(nil, 1.0)] + stride(from: 0, to: 5.2, by: 0.04).map { ($0, 0.04) } + [(5.2, 1.5)] as [(Double?, Double)]
+let frames = [(nil, 1.0)] + stride(from: 0, to: 5.6, by: 0.04).map { ($0, 0.04) } + [(5.6, 1.5)] as [(Double?, Double)]
 let gif = CGImageDestinationCreateWithURL(URL(fileURLWithPath: "docs/clockinium.gif") as CFURL, UTType.gif.identifier as CFString, frames.count, nil)!
 CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
 for (time, delay) in frames {

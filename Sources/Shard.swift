@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// A piece of a crumbling number: it cracks, comes loose, then falls off the screen.
+/// A piece of a crumbling digit: it cracks, comes loose, then falls off the screen.
 struct Shard {
     private let path: CGPath
     private let center: CGPoint
@@ -17,7 +17,7 @@ struct Shard {
     private static let cracking = 0.7
     private static let gravity: CGFloat = 1.7  // screen heights per second squared
 
-    /// Breaks a number. It starts at the bottom right, like DominiumFraktur itself.
+    /// Breaks a digit. It starts at the bottom right, like DominiumFraktur itself.
     static func shatter(_ shape: CGPath, side: CGFloat) -> [Shard] {
         let box = shape.boundingBoxOfPath
         return split(shape, step: side / 13).map { path, center in
@@ -30,7 +30,7 @@ struct Shard {
         }
     }
 
-    /// The splinters that fly off when a number is stamped: exactly what its cracks are missing.
+    /// The splinters that fly off when a digit is stamped: exactly what its cracks are missing.
     static func splinters(from solid: CGPath, to cracked: CGPath, side: CGFloat) -> [Shard] {
         let box = solid.boundingBoxOfPath
         return split(solid.subtracting(cracked, using: .winding), step: side / 22).map { path, center in
