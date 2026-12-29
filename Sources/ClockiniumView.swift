@@ -73,6 +73,14 @@ final class ClockiniumView: ScreenSaverView {
         if !isPreview { stopAnimation() }
     }
 
+    /// With several screens, macOS can ask for the animation before the views exist, and one of them never starts.
+    /// So each view starts by itself as soon as it is on a screen.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil, !isAnimating else { return }
+        startAnimation()
+    }
+
     /// Reads the settings again and shows the current time, without animation.
     private func reload() {
         settings = Settings.load()
@@ -89,7 +97,8 @@ final class ClockiniumView: ScreenSaverView {
         reload()
         // The small preview of System Settings shows the effect at once
         if isPreview { change(from: time(Date(timeIntervalSinceNow: -60)), to: current) }
-        super.startAnimation()
+        // Never two timers for one view
+        if !isAnimating { super.startAnimation() }
     }
 
     // MARK: - Options
@@ -138,12 +147,21 @@ final class ClockiniumView: ScreenSaverView {
         needsDisplay = true
     }
 
+    /// The window of an external screen can belong to no screen, as far as macOS knows.
+    /// There, each picture of the change is drawn and sent at once.
+    private func refreshChange() {
+        needsDisplay = true
+        guard elapsed != nil, let window, window.screen == nil else { return }
+        displayIfNeeded()
+        CATransaction.flush()
+    }
+
     override func animateOneFrame() {
         now = Date()
         if elapsed != nil {
             let time = max(0, now.timeIntervalSince(changeDate))
             elapsed = time < duration ? time : nil
-            needsDisplay = true
+            refreshChange()
             return
         }
         let text = time(now)
