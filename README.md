@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="Clockinium icon: a blackletter H"></p>
+
 # Clockinium
 
 A clock that falls apart. Screen saver for macOS.
