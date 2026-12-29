@@ -1,7 +1,7 @@
 import ScreenSaver
 
-/// Hours and minutes on a black background. When a digit changes, it crumbles and falls off the screen.
-/// Then the next one is stamped in its place, and the blow cracks it.
+/// Hours and minutes on a black background. Each digit cracks more and more as its time runs out.
+/// The moment it changes, it falls to pieces, and the next one is stamped in its place.
 @objc(ClockiniumView)
 final class ClockiniumView: ScreenSaverView {
     private let textColor = NSColor(white: 0.73, alpha: 1)
@@ -9,11 +9,23 @@ final class ClockiniumView: ScreenSaverView {
     // Four digits: two for the hours (the first can be a space), two for the minutes
     private var previous: [String] = []
     private var current: [String] = []
+    /// The time of the picture being drawn.
+    private var now = Date()
     /// Seconds since the numbers changed; nil at rest.
     private var elapsed: Double?
     private var changeDate = Date.distantPast
-    private var shards: [Int: (text: String, cell: NSRect, pieces: [Shard])] = [:]
-    private var splinters: [Int: [Shard]] = [:]
+    /// When each current digit replaced another one, and when it will be replaced.
+    private var lives: [DateInterval] = []
+    private var lastRefresh = Date.distantPast
+
+    /// How a digit breaks. Prepared in advance, because it takes a while.
+    private struct Breakage {
+        let pieces: [Shard], cracks: Cracks, splinters: [Shard]
+    }
+    private struct Place: Hashable {
+        let index: Int, text: String, x: CGFloat, side: CGFloat
+    }
+    private var breakages: [Place: Breakage] = [:]
 
     // Seconds: how long a stamp takes to come down, the gap between two stamps, and the time to settle after the last one
     private static let stamp = 0.16, gap = 0.2, settling = 1.45
@@ -64,10 +76,12 @@ final class ClockiniumView: ScreenSaverView {
     /// Reads the settings again and shows the current time, without animation.
     private func reload() {
         settings = Settings.load()
-        current = time()
+        now = Date()
+        current = time(now)
         previous = current
+        lives = current.indices.map(life(of:))
         elapsed = nil
-        shards = [:]
+        breakages = [:]
         needsDisplay = true
     }
 
@@ -100,30 +114,57 @@ final class ClockiniumView: ScreenSaverView {
         return ((hours.count < 2 ? " " : "") + hours + String(format: "%02d", now.minute ?? 0)).map(String.init)
     }
 
+    /// From the last change of a digit to the next one.
+    private func life(of i: Int) -> DateInterval {
+        // Short enough to never miss a change, in any time zone
+        let step: Double = [900, 900, 300, 60][i]
+        let start = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / step).rounded(.down) * step)
+        let digit = time(now)[i]
+        var birth = start, death = start + step
+        for _ in 0..<100 where time(birth - step)[i] == digit { birth -= step }
+        for _ in 0..<100 where time(death)[i] == digit { death += step }
+        return DateInterval(start: birth, end: death)
+    }
+
     private func change(from old: [String], to new: [String]) {
         previous = old
         current = new
-        prepareSplinters()
-        changeDate = Date()
+        lives = current.indices.map(life(of:))
+        changeDate = now
         elapsed = 0
+        // The other digits will break differently next time
+        let kept = Set(current.indices.flatMap { [place($0, of: old), place($0, of: new)] })
+        breakages = breakages.filter { kept.contains($0.key) }
         needsDisplay = true
     }
 
     override func animateOneFrame() {
+        now = Date()
         if elapsed != nil {
-            let now = max(0, Date().timeIntervalSince(changeDate))
-            elapsed = now < duration ? now : nil
+            let time = max(0, now.timeIntervalSince(changeDate))
+            elapsed = time < duration ? time : nil
             needsDisplay = true
             return
         }
-        let now = time()
-        if now != current {
-            change(from: current, to: now)
+        let text = time(now)
+        if text != current { return change(from: current, to: text) }
+
+        // Break the next digits in advance, one at a time
+        let next = time(now + 60)
+        if let i = next.indices.first(where: { breakages[place($0, of: next)] == nil }) { _ = breakage(of: next, at: i) }
+
+        // Only draw when there is something to see: a crack that spreads, or once a second for those that widen
+        if now.timeIntervalSince(lastRefresh) >= 1 {
+            lastRefresh = now
+            needsDisplay = true
         } else {
-            // Break the numbers in advance, while nothing moves
-            for i in current.indices { _ = pieces(of: current, at: i) }
+            for i in current.indices where breakage(of: current, at: i).cracks.isSpreading(age: age(of: i), life: lives[i].duration) {
+                setNeedsDisplay(cell(i, of: current))
+            }
         }
     }
+
+    private func age(of i: Int) -> Double { now.timeIntervalSince(lives[i].start) }
 
     // MARK: - Drawing
 
@@ -144,7 +185,7 @@ final class ClockiniumView: ScreenSaverView {
         bounds.fill()
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         guard let elapsed else {
-            for i in current.indices { fill(outline(current[i], in: cell(i, of: current)), in: ctx) }
+            for i in current.indices { drawCurrent(i, in: ctx) }
             return
         }
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return fade(at: elapsed, in: ctx) }
@@ -156,18 +197,17 @@ final class ClockiniumView: ScreenSaverView {
 
         for i in current.indices {
             guard let blow = blow(at: i) else {
-                fill(outline(current[i], in: cell(i, of: current)), in: ctx)
+                drawCurrent(i, in: ctx)
                 continue
             }
             if elapsed < Shard.gone {
-                for piece in pieces(of: previous, at: i) {
+                for piece in breakage(of: previous, at: i).pieces {
                     piece.draw(at: elapsed, height: bounds.height, color: textColor.cgColor, in: ctx)
                 }
             } else if elapsed >= blow {
                 // White-hot for an instant
-                let glow = CGFloat(exp(-(elapsed - blow) * 7))
-                fill(outline(current[i], in: cell(i, of: current)), in: ctx, white: glow)
-                for splinter in splinters[i] ?? [] {
+                drawCurrent(i, shown: elapsed - blow, white: CGFloat(exp(-(elapsed - blow) * 7)), in: ctx)
+                for splinter in breakage(of: current, at: i).splinters {
                     splinter.draw(at: elapsed - blow, height: bounds.height, color: textColor.cgColor, in: ctx)
                 }
             } else if elapsed > blow - Self.stamp {
@@ -195,19 +235,23 @@ final class ClockiniumView: ScreenSaverView {
         (current.indices.compactMap(blow(at:)).max() ?? 0) + Self.settling
     }
 
-    private func prepareSplinters() {
-        splinters = [:]
-        for i in current.indices where previous[i] != current[i] {
-            splinters[i] = Shard.splinters(from: outline(current[i], in: cell(i, of: current), solid: true), to: outline(current[i], in: cell(i, of: current)), side: side)
-        }
+    /// A current digit, as cracked as its age wants. `shown`: seconds since it hit the screen.
+    private func drawCurrent(_ i: Int, shown: Double = .infinity, white: CGFloat = 0, alpha: CGFloat = 1, in ctx: CGContext) {
+        fill(outline(current[i], in: cell(i, of: current)), in: ctx, alpha: alpha, white: white)
+        breakage(of: current, at: i).cracks.draw(age: age(of: i), life: lives[i].duration, shown: shown, in: ctx)
     }
 
     /// With Reduce motion: one number fades out, then the next one fades in.
     private func fade(at elapsed: Double, in ctx: CGContext) {
         for i in current.indices {
             let changes = previous[i] != current[i]
-            let text = changes && elapsed < 0.6 ? previous : current
-            fill(outline(text[i], in: cell(i, of: text)), in: ctx, alpha: changes ? Self.ease(abs(elapsed - 0.6) / 0.6) : 1)
+            let alpha = changes ? Self.ease(abs(elapsed - 0.6) / 0.6) : 1
+            if changes, elapsed < 0.6 {
+                let color = textColor.withAlphaComponent(alpha).cgColor
+                for piece in breakage(of: previous, at: i).pieces { piece.draw(at: 0, height: bounds.height, color: color, in: ctx) }
+            } else {
+                drawCurrent(i, alpha: alpha, in: ctx)
+            }
         }
     }
 
@@ -222,12 +266,19 @@ final class ClockiniumView: ScreenSaverView {
         ctx.fillPath()
     }
 
-    private func pieces(of text: [String], at i: Int) -> [Shard] {
-        let cell = cell(i, of: text)
-        if let known = shards[i], known.text == text[i], known.cell == cell { return known.pieces }
-        let pieces = Shard.shatter(outline(text[i], in: cell), side: side)
-        shards[i] = (text[i], cell, pieces)
-        return pieces
+    private func place(_ i: Int, of text: [String]) -> Place {
+        Place(index: i, text: text[i], x: cell(i, of: text).minX, side: side)
+    }
+
+    private func breakage(of text: [String], at i: Int) -> Breakage {
+        let place = place(i, of: text)
+        if let known = breakages[place] { return known }
+        let shape = outline(text[i], in: cell(i, of: text))
+        let (pieces, cracks) = Shard.shatter(shape, side: side)
+        let solid = outline(text[i], in: cell(i, of: text), solid: true)
+        let breakage = Breakage(pieces: pieces, cracks: cracks, splinters: Shard.splinters(from: solid, to: shape, side: side))
+        breakages[place] = breakage
+        return breakage
     }
 
     /// The shape of a digit, centred in its square.

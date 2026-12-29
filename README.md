@@ -2,9 +2,9 @@
 
 A clock that falls apart. Screen saver for macOS.
 
-![From 10:59 to 11:00, the digits that change crumble and fall, and the new ones are stamped in their place](docs/clockinium.gif)
+![From 10:59 to 11:00, the digits crack more and more, fall to pieces on the hour, and the new ones are stamped in their place](docs/clockinium.gif)
 
-When a digit changes, it crumbles and falls. The next one is stamped in its place, and the blow cracks it. It never breaks the same way twice.
+Each digit is stamped, and the blow cracks it a little. The cracks spread as its time runs out: a minute for the last digit, an hour for the hours. The moment it changes, it falls to pieces. It never breaks the same way twice.
 
 - Typeface: [DominiumFraktur](https://github.com/nthnbch/dominium_design-system) or Helvetica Neue, under **Options…**
 - 12 h or 24 h, like your Mac
